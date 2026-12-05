@@ -18182,14 +18182,10 @@ function bootStage(p, msg) {
 }
 function runBoot() {
   const el = $('boot'); if (!el) return;
-  // Minimum reading period for the historically sourced quotations. Buttons work after 5 s.
-  const steps = [[650, .24, '작전지도를 펼치는 중…'], [2100, .45, '프로빈스와 보급선을 잇는 중…'], [4400, .64, '나라와 군대를 배치하는 중…'], [7200, .82, '외교 관계를 정리하는 중…'], [10400, 1, '준비 완료']];
-  steps.forEach(([ms, pct, msg]) => setTimeout(() => bootStage(pct, msg), ms));
-  setTimeout(() => { if (!el.isConnected) return; el.classList.add('ready'); $('bootReading').hidden = true; }, 5200);
-  const skip = (e) => { if (!el.classList.contains('ready')) return; if (e && e.type === 'keydown' && e.key === 'Tab') return; hideBoot(); removeEventListener('keydown', skip); };
-  el.addEventListener('click', skip);
-  addEventListener('keydown', skip);
-  setTimeout(() => { hideBoot(); removeEventListener('keydown', skip); }, 12000);
+  // the game is ready by the time this runs: fill the bar and lift the screen at once
+  el.classList.add('ready'); $('bootReading').hidden = true;
+  bootStage(1, '준비 완료');
+  requestAnimationFrame(() => setTimeout(hideBoot, 250));
 }
 function start(data) {
   resize(); view.z = fitZ(); clampView();
