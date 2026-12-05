@@ -387,6 +387,10 @@ html[lang=en] #boot .bl-word{font-size:clamp(54px,11vw,128px);letter-spacing:.06
 .netstat .netlist{order:-1;margin:0;background:var(--panel, #252c32);color:var(--ink, #ece6d4);border:1px solid var(--line, #3a3f38);border-radius:8px;padding:8px 10px;min-width:240px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .rec-btn{position:fixed;right:calc(max(12px, env(safe-area-inset-right, 0px)) + 96px);bottom:16px;z-index:950}
 .mpchat{bottom:96px}
+.fs-btn{position:fixed;top:max(8px, env(safe-area-inset-top, 0px));right:max(8px, env(safe-area-inset-right, 0px));z-index:3000;width:36px;height:36px;display:grid;place-items:center;padding:0;border-radius:6px;border:1px solid var(--line, #3a3f38);background:rgba(20,26,28,.82);color:#e6d9b9;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.fs-btn:hover{background:rgba(40,48,50,.95)}.fs-btn[hidden]{display:none}.fs-btn svg{width:20px;height:20px}
+body:has(.fs-btn:not([hidden])) .top{padding-right:calc(max(10px, env(safe-area-inset-right, 0px)) + 46px)}
+body:has(.fs-btn:not([hidden])) .front-masthead{padding-right:calc(clamp(20px,4vw,64px) + 40px)}
 .stop-btn{position:fixed;right:calc(max(12px, env(safe-area-inset-right, 0px)) + 190px);bottom:16px;z-index:950;background:var(--panel, #252c32)}
 .mpsaves{grid-column:1/-1}
 .msave{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line, #3a3f38)}
@@ -1645,6 +1649,7 @@ I18N.start();
     <p class="hint mpnote">연결은 Firebase 실시간 데이터베이스를 쓴다. 방장이 시뮬레이션의 시계를 잡고, 모든 참가자가 같은 명령을 같은 순간에 실행한다. 사람이 고르지 않은 나라는 AI가 맡는다. 연결이 끊긴 사람은 25초 안에 돌아오지 않으면 AI가 나라를 맡는다.</p>
   </div>
 </div>
+<button class="fs-btn" id="fsBtn" type="button" title="전체화면 켜기" aria-label="전체화면 켜기" aria-pressed="false" hidden></button>
 <div class="netstat" id="netStat" hidden><button class="netchip" id="netChip" type="button" title="연결 상태 — 눌러서 자세히"></button><div class="netlist" id="netList" hidden></div></div>
 <button class="btn rec-btn" id="recBtn" type="button" hidden>📊 전적</button>
 <button class="btn ghost stop-btn" id="mpStopBtn" type="button" hidden>⏸ 저장하고 중단</button>
@@ -18077,6 +18082,90 @@ $('mpSaves').addEventListener('click', e => {
   }
 });
 // ---------- end of online play ----------
+
+// ---------- the browser's back button: one screen back instead of leaving the site ----------
+// A spare history entry sits on top of the page; pressing back uses it up, we step back one screen and put it back.
+const BACK = { armed: 0 };
+function backArm() { try { if (!(history.state && history.state.front1939)) history.pushState({ front1939: 1 }, ''); } catch (e) {} }
+const shown = id => { const el = $(id); return !!(el && !el.hidden); };
+function backStep() {
+  // popups and dialogs, the topmost first
+  if (shown('mpRec')) { $('mpRec').hidden = true; return true; }
+  if (shown('saveSlots')) { slotsClose(); return true; }
+  if (shown('gameSettings')) { settingsClose(); return true; }
+  if (shown('info')) { $('infoX').click(); return true; }
+  if (shown('mp')) { $('mpClose').click(); return true; }
+  if (shown('picker')) { hidePicker(); return true; }
+  if (shown('morePop')) { openMore(false); return true; }
+  if (shown('musicPop')) { $('musicBtn').click(); return true; }
+  if (shown('netStat') && shown('netList')) { NET.open = false; netRender(); return true; }
+  if (shown('mpChat') && !$('mpChat').classList.contains('docked')) { $('mpChat').hidden = true; return true; }
+  if (shown('tut')) { tutEnd(false); return true; }
+  if (shown('startHelp')) { startHelp(false); return true; }
+  if (RP) { closeReplay(); return true; }
+  if (shown('end')) { $('end').hidden = true; openTitle(); return true; }
+  // the campaign screen: one step back, then the title
+  if (shown('start')) { if ((ui.startStep || 1) > 1) startStep(ui.startStep - 1); else openTitle(); return true; }
+  // the title opened over a game in progress: back to that game
+  if (shown('frontTitle')) { if (g && !g.over && !g.mp) { $('frontTitle').hidden = true; return true; } return false; }
+  // in a game: what Escape would undo
+  if (g && !g.over) {
+    if (ui.lassoMode) { endLassoMode(); return true; }
+    if (ui.cmd) { endCmd(); return true; }
+    if (ui.sel) { ui.sel = null; renderAll(true); return true; }
+    if (closeSheet()) return true;
+  }
+  return false;
+}
+addEventListener('popstate', () => {
+  if (backStep()) { BACK.armed = 0; backArm(); return; }
+  const onTitle = shown('frontTitle') || !g || g.over;
+  const host = !onTitle && g && g.mp && MP.host;
+  // nothing left to close: a second press within 2.5 s goes further
+  if (!host && Date.now() - BACK.armed < 2500) {
+    BACK.armed = 0;
+    if (onTitle) { history.back(); return; }      // leave the site
+    if (g.mp) mpExitToTitle('온라인 게임에서 나왔다. 내 나라는 곧 AI가 맡는다.');
+    else $('menuTop').click();
+    backArm(); return;
+  }
+  BACK.armed = host ? 0 : Date.now();
+  backArm();
+  toast(onTitle ? '뒤로 버튼을 한 번 더 누르면 사이트를 나간다.'
+    : host ? '온라인 게임 중이다. 끝내려면 오른쪽 아래 ⏸ 저장하고 중단을 눌러라.'
+    : g.mp ? '한 번 더 누르면 이 온라인 게임에서 나간다 (내 나라는 AI가 맡는다).'
+    : '한 번 더 누르면 타이틀 메뉴로 나간다 (진행은 자동 저장된다).');
+});
+// browsers skip history entries made without a tap, so the spare entry is (re)made on the player's own input
+addEventListener('pointerdown', backArm, true);
+addEventListener('keydown', backArm, true);
+backArm();
+// ---------- full screen (top right) ----------
+const FS_ON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>';
+const FS_OFF = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg>';
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+function fsRender() {
+  const on = !!fsEl(), b = $('fsBtn');
+  b.innerHTML = on ? FS_OFF : FS_ON;
+  b.title = on ? '전체화면 끄기' : '전체화면 켜기';
+  b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on));
+}
+{
+  const d = document.documentElement;
+  // iPhone Safari cannot put a page in full screen: no button there
+  $('fsBtn').hidden = !(d.requestFullscreen || d.webkitRequestFullscreen) || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  fsRender();
+  $('fsBtn').addEventListener('click', async () => {
+    try {
+      if (fsEl()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (d.requestFullscreen) await d.requestFullscreen({ navigationUI: 'hide' });
+      else d.webkitRequestFullscreen();
+    } catch (e) { toast('이 브라우저에서는 전체화면을 켤 수 없다.'); }
+    fsRender();
+  });
+  document.addEventListener('fullscreenchange', fsRender);
+  document.addEventListener('webkitfullscreenchange', fsRender);
+}
 
 function hideBoot() { const el = $('boot'); if (!el || el.classList.contains('done')) return; el.classList.add('done'); setTimeout(() => el.remove(), 950); }
 // the load bar: the CSS fill runs while the page parses; once the game is up, the last stages tick through and the screen lifts
