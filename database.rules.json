@@ -1,0 +1,85 @@
+{
+  "rules": {
+    "front1939": {
+      "live": {
+        ".read": "auth != null",
+        "$code": {
+          ".write": "auth != null && (root.child('front1939/rooms/' + $code + '/meta/hostId').val() === auth.uid || (!newData.exists() && (data.val() < now - 21600000 || !root.child('front1939/rooms/' + $code + '/meta').exists())))",
+          ".validate": "newData.isNumber()"
+        }
+      },
+      "quick": {
+        ".read": "auth != null",
+        "$era": {
+          "$code": {
+            ".write": "auth != null && (root.child('front1939/rooms/' + $code + '/meta/hostId').val() === auth.uid || (!newData.exists() && (!root.child('front1939/rooms/' + $code + '/meta').exists() || root.child('front1939/rooms/' + $code + '/meta/st').val() === 1)))"
+          }
+        }
+      },
+      "rooms": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && (data.exists() ? (data.child('meta/hostId').val() === auth.uid || (!newData.exists() && data.child('meta/hb').val() < now - 21600000)) : newData.child('meta/hostId').val() === auth.uid)",
+          "meta": {
+            ".validate": "newData.hasChildren(['hostId', 'scen', 'code'])"
+          },
+          "players": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid && root.child('front1939/rooms/' + $code + '/meta').exists()",
+              ".validate": "newData.hasChild('name') && newData.child('name').isString() && newData.child('name').val().length <= 24"
+            }
+          },
+          "in": {
+            "$m": {
+              ".write": "auth != null && !data.exists() && newData.child('by').val() === auth.uid && root.child('front1939/rooms/' + $code + '/meta').exists()",
+              ".validate": "newData.child('j').isString() && newData.child('j').val().length < 20000"
+            }
+          },
+          "snap": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid && !newData.exists()"
+            }
+          },
+          "chat": {
+            "$m": {
+              ".write": "auth != null && !data.exists() && newData.child('by').val() === auth.uid && root.child('front1939/rooms/' + $code + '/meta').exists()",
+              ".validate": "newData.child('x').isString() && newData.child('x').val().length >= 1 && newData.child('x').val().length <= 200 && newData.child('n').isString() && newData.child('n').val().length <= 24"
+            }
+          }
+        }
+      },
+      "users": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid",
+          "profile": {
+            ".validate": "newData.hasChildren(['id', 'name']) && newData.child('id').isString() && newData.child('id').val().matches(/^[a-z0-9_]{3,16}$/) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 16"
+          },
+          "games": {
+            "$gid": {
+              ".validate": "newData.hasChildren(['at', 'k']) && newData.child('s').isString() && newData.child('s').val().length < 60000"
+            },
+            ".indexOn": [
+              "at"
+            ]
+          },
+          "seen": {
+            ".validate": "newData.isNumber()"
+          }
+        }
+      },
+      "saves": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      },
+      "saveData": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    }
+  }
+}
